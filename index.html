@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Guess the Number with Timer</title>
+<style>
+  :root{--bg:#000; --accent:#1e90ff; --muted:#94a3b8; --ok:#34d399}
+  html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+  body{
+    background:var(--bg);
+    color:#e6eef8;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    position:relative;
+    overflow:hidden;
+  }
+  /* Brighter RE background */
+  body::before {
+    content: 'RE';
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    font-size:320px;
+    font-weight:900;
+    color:var(--accent);
+    opacity:0.15; /* brighter */
+    user-select:none;
+    pointer-events:none;
+  }
+  .card{width:100%;max-width:480px;background:rgba(255,255,255,0.02);
+        border-radius:12px;padding:20px;box-shadow:0 8px 30px rgba(0,0,0,0.6);}
+  h1{margin:0 0 8px;font-size:20px;color:var(--accent)}
+  p.small{margin:0;color:var(--muted);font-size:13px}
+  .controls{display:flex;gap:8px;margin-top:14px}
+  input[type="number"]{flex:1;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;font-size:16px}
+  button{padding:10px 12px;border-radius:8px;border:none;background:var(--accent);color:#001;cursor:pointer;font-weight:600}
+  button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+  .status{margin-top:14px;padding:12px;border-radius:8px;background:rgba(255,255,255,0.01);font-weight:600}
+  .status.good{color:var(--ok)}
+  .status.bad{color:#fb7185}
+  ul.history{margin:12px 0 0;padding-left:20px;color:var(--muted)}
+  .footer{display:flex;justify-content:space-between;align-items:center;margin-top:14px;color:var(--muted);font-size:13px}
+  @media (max-width:420px){.controls{flex-direction:column} button{width:100%}}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Guess the Number</h1>
+    <p class="small">I'm thinking of a number between <strong>1</strong> and <strong>100</strong>. Can you guess it?</p>
+
+    <div class="controls">
+      <input id="guessInput" type="number" min="1" max="100" placeholder="Enter a number (1–100)" />
+      <button id="guessBtn">Guess</button>
+      <button id="newBtn" class="ghost">New Game</button>
+    </div>
+
+    <div id="status" class="status" style="display:none"></div>
+
+    <ol id="history" class="history"></ol>
+
+    <div class="footer">
+      <div id="tries">Attempts: 0</div>
+      <div id="timer">Time: 0s</div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const min = 1, max = 100;
+  let secret = rand();
+  let attempts = 0;
+  let startTime = null;
+  let timerInterval = null;
+
+  const guessInput = document.getElementById('guessInput');
+  const guessBtn = document.getElementById('guessBtn');
+  const newBtn = document.getElementById('newBtn');
+  const status = document.getElementById('status');
+  const history = document.getElementById('history');
+  const triesEl = document.getElementById('tries');
+  const timerEl = document.getElementById('timer');
+
+  function rand(){ return Math.floor(Math.random()*(max - min + 1)) + min; }
+
+  function setStatus(text, cls='') {
+    status.style.display = 'block';
+    status.textContent = text;
+    status.className = 'status ' + (cls || '');
+  }
+
+  function addHistory(guess, hint) {
+    const li = document.createElement('li');
+    li.textContent = guess + ' — ' + hint;
+    history.prepend(li);
+  }
+
+  function startTimer() {
+    startTime = Date.now();
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      timerEl.textContent = 'Time: ' + elapsed + 's';
+    }, 1000);
+  }
+
+  function stopTimer() {
+    clearInterval(timerInterval);
+  }
+
+  function resetGame() {
+    secret = rand();
+    attempts = 0;
+    history.innerHTML = '';
+    setStatus('New game started. Good luck!', ''); 
+    triesEl.textContent = 'Attempts: 0';
+    timerEl.textContent = 'Time: 0s';
+    guessInput.value = '';
+    guessInput.disabled = false;
+    guessBtn.disabled = false;
+    startTimer();
+    guessInput.focus();
+  }
+
+  function onGuess() {
+    if (!startTime) startTimer();
+    const val = parseInt(guessInput.value, 10);
+    if (!Number.isInteger(val) || val < min || val > max) {
+      setStatus('Enter a valid integer between 1 and 100.', 'bad');
+      return;
+    }
+    attempts++;
+    triesEl.textContent = 'Attempts: ' + attempts;
+    if (val === secret) {
+      stopTimer();
+      setStatus('🎉 Correct! The number was ' + secret + '. Attempts: ' + attempts, 'good');
+      addHistory(val, 'Correct');
+      guessInput.disabled = true;
+      guessBtn.disabled = true;
+    } else if (val < secret) {
+      setStatus('Too low — try a higher number.', 'bad');
+      addHistory(val, 'Too low');
+    } else {
+      setStatus('Too high — try a lower number.', 'bad');
+      addHistory(val, 'Too high');
+    }
+    guessInput.value = '';
+    guessInput.focus();
+  }
+
+  guessInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') onGuess();
+  });
+  guessBtn.addEventListener('click', onGuess);
+  newBtn.addEventListener('click', resetGame);
+
+  setStatus('Welcome — click "New Game" to start, or guess now!', '');
+  guessInput.focus();
+})();
+</script>
+</body>
+</html>
